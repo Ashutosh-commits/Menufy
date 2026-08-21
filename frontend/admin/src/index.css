@@ -1,0 +1,84 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..700;1,9..40,300..700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap');
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --canvas:     #FAF8F5;
+  --panel:      #FFFFFF;
+  --ink:        #1A1410;
+  --ink-2:      #705E52;
+  --ink-3:      #A89488;
+  --brand:      #A85E22;
+  --brand-soft: #F2E8DC;
+  --rim:        #E4DAD2;
+  --success:    #3A7D44;
+  --danger:     #B91C1C;
+  --warn-bg:    #FFF8F0;
+  --warn-ink:   #92400E;
+  --info-bg:    #F0F5FF;
+  --info-ink:   #1E40AF;
+  --scrim:      rgba(26, 20, 16, 0.50);
+}
+
+.dark {
+  --canvas:     #0F0D0A;
+  --panel:      #1C1914;
+  --ink:        #EDE7DF;
+  --ink-2:      #A89488;
+  --ink-3:      #705E52;
+  --brand:      #D4883C;
+  --brand-soft: #261708;
+  --rim:        #2A2420;
+  --success:    #5FAD6E;
+  --danger:     #F87171;
+  --warn-bg:    #1C1205;
+  --warn-ink:   #FBD38D;
+  --info-bg:    #0D1B2E;
+  --info-ink:   #93C5FD;
+  --scrim:      rgba(0, 0, 0, 0.70);
+}
+
+@theme {
+  --font-sans:  'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-serif: 'DM Serif Display', Georgia, serif;
+  --font-mono:  'DM Mono', 'Courier New', monospace;
+
+  --color-canvas:     var(--canvas);
+  --color-panel:      var(--panel);
+  --color-ink:        var(--ink);
+  --color-ink-2:      var(--ink-2);
+  --color-ink-3:      var(--ink-3);
+  --color-brand:      var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-rim:        var(--rim);
+  --color-success:    var(--success);
+  --color-danger:     var(--danger);
+}
+
+*, *::before, *::after {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html { background-color: var(--canvas); }
+
+body {
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--canvas);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+::-webkit-scrollbar { display: none; }
+* { scrollbar-width: none; -ms-overflow-style: none; }
+
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type=number] { -moz-appearance: textfield; }
