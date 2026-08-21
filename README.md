@@ -43,3 +43,9 @@ See `IMPLEMENTATION_GUIDE.md` for exactly what changed in this pass and how to b
 - The Supabase **service role key** lives only in `backend/.env` — never in either frontend, never committed.
 - Every admin write requires a verified Supabase session **and** an independent role lookup against the `profiles` table on every request — nothing is trusted from the client.
 - RLS policies deny all writes from `anon`/`authenticated` roles by default (no write policy exists) — only the backend's service role can write.
+
+## Production menu data
+
+The development seed is still demo-only. For the real Bougie Bistro menu, use `database/production/clear_demo_data.sql` once, then add the real categories/items from the admin dashboard. `database/production/menu-import-template.csv` contains the starter item list you provided; fill in the actual INR prices before using it as an import reference.
+
+Menu items now support optional Half/Full pricing: `price` is the full price, `halfPrice` is optional, and `hasHalfFull` controls whether customers see the size selector.

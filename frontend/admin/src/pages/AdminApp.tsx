@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type FormEvent } from 'react'
+import { useEffect, useState, type ReactNode, type FormEvent } from 'react'
 import { useAdminAuth } from '@/context/AdminAuthContext'
 import { useAdminData } from '@/context/AdminDataContext'
 import { useTheme } from '@/context/ThemeContext'
@@ -6,6 +6,8 @@ import type { MenuItem, Category, Notice } from '../../../../shared/types/menu'
 
 /** URL of the public customer menu app — set at build time, not baked in. */
 const CUSTOMER_APP_URL = import.meta.env.VITE_CUSTOMER_APP_URL || 'http://localhost:5173'
+const CURRENCY = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
+const formatPrice = (value: number) => CURRENCY.format(value)
 
 /* ─── Shared UI primitives ─────────────────────────────────── */
 
@@ -43,27 +45,27 @@ function Modal({ title, onClose, children, footer }: {
   footer?: ReactNode
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
+    <div className="modal-root fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
       <div
-        className="absolute inset-0 bg-[var(--scrim)]"
+        className="modal-scrim absolute inset-0"
         onClick={onClose}
       />
-      <div className="relative w-full sm:max-w-lg bg-panel sm:rounded-3xl rounded-t-3xl border border-rim max-h-[92dvh] flex flex-col overflow-hidden shadow-xl">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-rim shrink-0">
+      <div className="modal-surface relative w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92dvh] flex flex-col overflow-hidden">
+        <div className="modal-header flex items-center justify-between px-6 py-4 shrink-0">
           <h3 className="font-semibold text-ink">{title}</h3>
           <button
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-full text-ink-3 hover:bg-canvas transition-colors"
+            className="w-8 h-8 flex items-center justify-center rounded-full text-ink-2 hover:bg-brand-soft hover:text-ink transition-colors"
             aria-label="Close"
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
           </button>
         </div>
-        <div className="overflow-y-auto flex-1 px-6 py-5 space-y-4">
+        <div className="modal-body overflow-y-auto flex-1 px-6 py-5 space-y-4">
           {children}
         </div>
         {footer && (
-          <div className="px-6 py-4 border-t border-rim bg-panel shrink-0 flex gap-3">
+          <div className="modal-footer px-6 py-4 shrink-0 flex gap-3">
             {footer}
           </div>
         )}
@@ -72,14 +74,14 @@ function Modal({ title, onClose, children, footer }: {
   )
 }
 
-function StatCard({ label, value, sub, accent }: { label: string; value: number | string; sub?: string; accent?: 'success' | 'danger' | 'brand' }) {
+function StatCard({ label, value, sub, accent, onClick }: { label: string; value: number | string; sub?: string; accent?: 'success' | 'danger' | 'brand'; onClick?: () => void }) {
   const color = accent === 'success' ? 'text-success' : accent === 'danger' ? 'text-danger' : accent === 'brand' ? 'text-brand' : 'text-ink'
   return (
-    <div className="bg-panel rounded-2xl border border-rim p-5">
+    <button type={onClick ? 'button' : undefined} onClick={onClick} className={`glass-card stat-card w-full text-left rounded-2xl p-5 ${onClick ? 'cursor-pointer' : ''}`}>
       <p className={`text-3xl font-bold font-mono ${color}`}>{value}</p>
       <p className="text-sm font-medium text-ink mt-1">{label}</p>
       {sub && <p className="text-xs text-ink-3 mt-0.5">{sub}</p>}
-    </div>
+    </button>
   )
 }
 
@@ -89,6 +91,7 @@ function AdminLogin({ onLogin }: { onLogin: (email: string, password: string) =>
   const [pw, setPw] = useState('')
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const { theme, toggleTheme } = useTheme()
 
   const handleSubmit = async (e: FormEvent) => {
@@ -113,11 +116,11 @@ function AdminLogin({ onLogin }: { onLogin: (email: string, password: string) =>
 
       <div className="w-full max-w-sm">
         <div className="text-center mb-10">
-          <h1 className="text-3xl font-serif font-bold text-ink tracking-tight">Paloma</h1>
+          <h1 className="text-3xl font-serif font-bold text-ink tracking-tight">Bougie Bistro</h1>
           <p className="text-sm text-ink-3 mt-2 uppercase tracking-widest text-[11px]">Staff Portal</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-panel rounded-3xl border border-rim p-7 space-y-5">
+        <form onSubmit={handleSubmit} className="glass-card rounded-3xl border border-rim p-7 space-y-5 shadow-[0_20px_60px_-35px_color-mix(in_oklch,var(--brand)_35%,transparent)]">
           <FormField label="Email">
             <input
               type="email"
@@ -130,14 +133,28 @@ function AdminLogin({ onLogin }: { onLogin: (email: string, password: string) =>
             />
           </FormField>
           <FormField label="Password">
-            <input
-              type="password"
-              value={pw}
-              onChange={e => { setPw(e.target.value); setError(false) }}
-              className={`${inputCls} ${error ? 'border-danger focus:border-danger' : ''}`}
-              placeholder="Enter password"
-              autoComplete="current-password"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={pw}
+                onChange={e => { setPw(e.target.value); setError(false) }}
+                className={`${inputCls} pr-12 ${error ? 'border-danger focus:border-danger' : ''}`}
+                placeholder="Enter password"
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(v => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full text-ink-3 hover:text-ink hover:bg-canvas transition-colors"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? (
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d='M1.5 8s2.3-4 6.5-4 6.5 4 6.5 4-2.3 4-6.5 4-6.5-4-6.5-4Z' stroke='currentColor' strokeWidth='1.25'/><circle cx='8' cy='8' r='1.75' stroke='currentColor' strokeWidth='1.25'/></svg>
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d='m2 2 12 12M6.35 6.35A2.25 2.25 0 0 0 8 10.25c.47 0 .91-.14 1.27-.39M4.55 4.55C2.65 5.78 1.5 8 1.5 8s2.3 4 6.5 4c1.08 0 2.03-.24 2.85-.6M11.45 11.45C13.35 10.22 14.5 8 14.5 8s-2.3-4-6.5-4c-.73 0-1.42.1-2.05.3' stroke='currentColor' strokeWidth='1.25' strokeLinecap='round' strokeLinejoin='round'/></svg>
+                )}
+              </button>
+            </div>
             {error && (
               <p className="text-xs text-danger mt-2 flex items-center gap-1.5">
                 <span>⚠</span> Incorrect email or password.
@@ -154,10 +171,9 @@ function AdminLogin({ onLogin }: { onLogin: (email: string, password: string) =>
           </button>
         </form>
 
-        <div className="mt-6 text-center">
-          <a href={CUSTOMER_APP_URL} className="text-xs text-ink-3 hover:text-ink-2 transition-colors">
-            ← Back to menu
-          </a>
+        <div className="mt-6 text-center space-y-2">
+          <a href={CUSTOMER_APP_URL} className="text-xs text-ink-3 hover:text-ink-2 transition-colors">← Back to menu</a>
+          <p className="text-[11px] text-ink-3 leading-relaxed">Made &amp; deployed by Ashutosh Pundhir · <a className="text-brand hover:underline" href="mailto:ashutoshpundhir12@gmail.com">ashutoshpundhir12@gmail.com</a> · <a className="text-brand hover:underline" href="tel:7060321872">7060321872</a></p>
         </div>
       </div>
     </div>
@@ -167,7 +183,7 @@ function AdminLogin({ onLogin }: { onLogin: (email: string, password: string) =>
 /* ─── Item Modal ───────────────────────────────────────────── */
 type ItemForm = {
   name: string; categoryId: string; description: string
-  price: string; note: string; available: boolean; popular: boolean
+  price: string; halfPrice: string; hasHalfFull: boolean; note: string; available: boolean; popular: boolean
 }
 
 function ItemModal({ item, categories, onSave, onClose }: {
@@ -181,6 +197,8 @@ function ItemModal({ item, categories, onSave, onClose }: {
     categoryId:  item?.categoryId  ?? (categories[0]?.id ?? ''),
     description: item?.description ?? '',
     price:       item ? String(item.price) : '',
+    halfPrice:   item?.halfPrice != null ? String(item.halfPrice) : '',
+    hasHalfFull: item?.hasHalfFull ?? false,
     note:        item?.note        ?? '',
     available:   item?.available   ?? true,
     popular:     item?.popular     ?? false,
@@ -190,13 +208,17 @@ function ItemModal({ item, categories, onSave, onClose }: {
 
   const handleSave = () => {
     const price = parseFloat(form.price)
+    const halfPrice = form.halfPrice.trim() ? parseFloat(form.halfPrice) : null
     if (!form.name.trim() || !form.categoryId || isNaN(price) || price < 0) return
+    if (form.hasHalfFull && (halfPrice == null || isNaN(halfPrice) || halfPrice < 0 || halfPrice >= price)) return
     onSave({
       id: item?.id ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       name: form.name.trim(),
       categoryId: form.categoryId,
       description: form.description.trim(),
       price,
+      halfPrice,
+      hasHalfFull: form.hasHalfFull,
       note: form.note.trim() || undefined,
       available: form.available,
       popular: form.popular,
@@ -238,9 +260,22 @@ function ItemModal({ item, categories, onSave, onClose }: {
           placeholder="Describe this item…"
         />
       </FormField>
-      <FormField label="Price ($)">
-        <input type="number" step="0.01" min="0" value={form.price} onChange={e => set('price', e.target.value)} className={inputCls} placeholder="0.00" />
+      <FormField label="Full Price (₹)">
+        <input type="number" step="1" min="0" value={form.price} onChange={e => set('price', e.target.value)} className={inputCls} placeholder="0" />
       </FormField>
+      <div className="flex items-center justify-between py-1 px-1 rounded-xl bg-brand-soft/50">
+        <div>
+          <p className="text-sm font-medium text-ink">Offer Half / Full</p>
+          <p className="text-xs text-ink-3">Optional size selection for this item</p>
+        </div>
+        <Toggle checked={form.hasHalfFull} onChange={v => set('hasHalfFull', v)} label="Enable Half / Full pricing" />
+      </div>
+      {form.hasHalfFull && (
+        <FormField label="Half Price (₹)">
+          <input type="number" step="1" min="0" value={form.halfPrice} onChange={e => set('halfPrice', e.target.value)} className={inputCls} placeholder="e.g. 70" />
+          <p className="text-[11px] text-ink-3 mt-1.5">Must be lower than the full price.</p>
+        </FormField>
+      )}
       <FormField label="Note (optional)">
         <input value={form.note} onChange={e => set('note', e.target.value)} className={inputCls} placeholder="e.g. Seasonal — ask barista" />
       </FormField>
@@ -388,14 +423,14 @@ function Dashboard() {
         <p className="text-sm text-ink-3 mt-0.5">Overview of your menu</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <StatCard label="Menu Items"   value={menuItems.length}   />
-        <StatCard label="Categories"   value={categories.length}  />
-        <StatCard label="Available"    value={available}   accent="success" />
-        <StatCard label="Unavailable"  value={unavailable} accent={unavailable > 0 ? 'danger' : undefined} />
+        <StatCard label="Menu Items" value={menuItems.length} sub="Tap to manage" onClick={() => window.dispatchEvent(new CustomEvent('bougie:navigate', { detail: 'menu' }))} />
+        <StatCard label="Categories" value={categories.length} sub="Tap to manage" onClick={() => window.dispatchEvent(new CustomEvent('bougie:navigate', { detail: 'categories' }))} />
+        <StatCard label="Available" value={available} accent="success" sub="Tap to open menu" onClick={() => window.dispatchEvent(new CustomEvent('bougie:navigate', { detail: 'menu' }))} />
+        <StatCard label="Unavailable" value={unavailable} accent={unavailable > 0 ? 'danger' : undefined} sub="Tap to open menu" onClick={() => window.dispatchEvent(new CustomEvent('bougie:navigate', { detail: 'menu' }))} />
       </div>
-      <StatCard label="Active Notices" value={activeN} accent={activeN > 0 ? 'brand' : undefined} sub={activeN === 0 ? 'No notices shown to customers' : 'Shown on customer menu'} />
+      <StatCard label="Active Notices" value={activeN} accent={activeN > 0 ? 'brand' : undefined} sub={activeN === 0 ? 'Tap to manage notices' : 'Tap to manage notices'} onClick={() => window.dispatchEvent(new CustomEvent('bougie:navigate', { detail: 'notices' }))} />
 
-      <div className="bg-panel rounded-2xl border border-rim divide-y divide-rim">
+      <div className="glass-card rounded-2xl border border-rim divide-y divide-rim overflow-hidden">
         <div className="px-5 py-3">
           <p className="text-[11px] font-semibold text-ink-3 uppercase tracking-widest">Category Breakdown</p>
         </div>
@@ -403,7 +438,7 @@ function Dashboard() {
           const count = menuItems.filter(i => i.categoryId === cat.id).length
           const avail = menuItems.filter(i => i.categoryId === cat.id && i.available).length
           return (
-            <div key={cat.id} className="flex items-center justify-between px-5 py-3.5">
+            <button type="button" key={cat.id} onClick={() => window.dispatchEvent(new CustomEvent('bougie:navigate', { detail: 'categories' }))} className="w-full flex items-center justify-between px-5 py-3.5 text-left hover:bg-canvas/70 transition-colors">
               <div className="flex items-center gap-2.5">
                 <span className="text-lg">{cat.icon}</span>
                 <span className="text-sm font-medium text-ink">{cat.name}</span>
@@ -412,7 +447,7 @@ function Dashboard() {
                 <span className="text-sm font-mono text-ink">{avail}</span>
                 <span className="text-sm text-ink-3 font-mono">/{count}</span>
               </div>
-            </div>
+            </button>
           )
         })}
       </div>
@@ -494,7 +529,7 @@ function MenuManagement() {
                 <div className="flex items-center gap-2 mt-0.5">
                   <p className="text-xs text-ink-3">{cat?.icon} {cat?.name}</p>
                   <span className="text-ink-3 text-xs">·</span>
-                  <p className="text-xs font-mono text-ink-2">${item.price.toFixed(2)}</p>
+                  <p className="text-xs font-mono text-ink-2">{item.hasHalfFull && item.halfPrice != null ? `${formatPrice(item.halfPrice)} / ${formatPrice(item.price)}` : formatPrice(item.price)}</p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -760,6 +795,15 @@ function AdminLayout({ onLogout }: { onLogout: () => void }) {
   const [view, setView] = useState<AdminView>('dashboard')
   const { theme, toggleTheme } = useTheme()
 
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const next = (event as CustomEvent<AdminView>).detail
+      if (next) setView(next)
+    }
+    window.addEventListener('bougie:navigate', handler)
+    return () => window.removeEventListener('bougie:navigate', handler)
+  }, [])
+
   const content = {
     dashboard:  <Dashboard />,
     menu:       <MenuManagement />,
@@ -771,20 +815,21 @@ function AdminLayout({ onLogout }: { onLogout: () => void }) {
     <div className="flex flex-col lg:flex-row h-dvh bg-canvas">
 
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex lg:flex-col w-60 border-r border-rim bg-panel shrink-0">
+      <aside className="glass-nav hidden lg:flex lg:flex-col w-60 border-r shrink-0">
         <div className="px-6 py-5 border-b border-rim">
-          <h1 className="text-lg font-serif font-bold text-ink">Paloma</h1>
+          <h1 className="text-lg font-serif font-bold text-ink">Bougie Bistro</h1>
           <p className="text-[11px] text-ink-3 mt-0.5 uppercase tracking-widest">Staff Portal</p>
+          <p className="text-[10px] text-ink-3 mt-2 leading-relaxed">Ashutosh Pundhir · <a href="mailto:ashutoshpundhir12@gmail.com" className="text-brand hover:underline">Contact</a></p>
         </div>
         <nav className="flex-1 px-3 py-4 space-y-1">
           {NAV.map(item => (
             <button
               key={item.id}
               onClick={() => setView(item.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+              className={`nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium border border-transparent ${
                 view === item.id
-                  ? 'bg-brand-soft text-brand'
-                  : 'text-ink-2 hover:bg-canvas hover:text-ink'
+                  ? 'nav-item-active text-brand'
+                  : 'text-ink-2 hover:bg-canvas/60 hover:text-ink'
               }`}
             >
               <span className={view === item.id ? 'text-brand' : 'text-ink-3'}>{item.icon}</span>
@@ -820,8 +865,8 @@ function AdminLayout({ onLogout }: { onLogout: () => void }) {
       </aside>
 
       {/* Mobile header */}
-      <div className="lg:hidden flex items-center justify-between px-4 py-3.5 border-b border-rim bg-panel shrink-0">
-        <h1 className="text-base font-serif font-bold text-ink">Paloma Admin</h1>
+      <div className="glass-nav lg:hidden flex items-center justify-between px-4 py-3.5 border-b shrink-0">
+        <h1 className="text-base font-serif font-bold text-ink">Bougie Bistro</h1>
         <div className="flex items-center gap-2">
           <button
             onClick={toggleTheme}
@@ -843,16 +888,19 @@ function AdminLayout({ onLogout }: { onLogout: () => void }) {
       {/* Main content */}
       <main className="flex-1 overflow-y-auto lg:pb-0 pb-20">
         {content}
+        <footer className="px-5 pb-6 pt-3 text-center text-[11px] text-ink-3">
+          Made &amp; deployed by Ashutosh Pundhir · <a className="text-brand hover:underline" href="mailto:ashutoshpundhir12@gmail.com">ashutoshpundhir12@gmail.com</a> · <a className="text-brand hover:underline" href="tel:7060321872">7060321872</a>
+        </footer>
       </main>
 
       {/* Mobile bottom nav */}
-      <nav className="lg:hidden flex border-t border-rim bg-panel shrink-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <nav className="glass-nav lg:hidden flex border-t shrink-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {NAV.map(item => (
           <button
             key={item.id}
             onClick={() => setView(item.id)}
-            className={`flex-1 flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
-              view === item.id ? 'text-brand' : 'text-ink-3'
+            className={`nav-item flex-1 flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium rounded-xl mx-1.5 my-1 border border-transparent ${
+              view === item.id ? 'nav-item-active text-brand' : 'text-ink-3 hover:bg-canvas/60 hover:text-ink'
             }`}
           >
             <span className={view === item.id ? 'text-brand' : 'text-ink-3'}>{item.icon}</span>

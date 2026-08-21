@@ -18,12 +18,36 @@ export const menuItemCreateSchema = z.object({
   name: nonEmptyTrimmed(120),
   description: z.string().trim().max(500).default(''),
   price: z.number().min(0).max(100000),
+  halfPrice: z.number().min(0).max(100000).nullable().optional(),
+  hasHalfFull: z.boolean().default(false),
   available: z.boolean().default(true),
   popular: z.boolean().default(false),
   note: z.string().trim().max(200).optional(),
   displayOrder: z.number().int().min(0).default(0),
+}).superRefine((value, ctx) => {
+  if (value.hasHalfFull && (value.halfPrice == null || value.halfPrice >= value.price)) {
+    ctx.addIssue({ code: 'custom', path: ['halfPrice'], message: 'Half price is required and must be lower than the full price' })
+  }
 })
-export const menuItemUpdateSchema = menuItemCreateSchema.partial()
+export const menuItemUpdateSchema = z.object({
+  categoryId: z.string().uuid().optional(),
+  name: nonEmptyTrimmed(120).optional(),
+  description: z.string().trim().max(500).optional(),
+  price: z.number().min(0).max(100000).optional(),
+  halfPrice: z.number().min(0).max(100000).nullable().optional(),
+  hasHalfFull: z.boolean().optional(),
+  available: z.boolean().optional(),
+  popular: z.boolean().optional(),
+  note: z.string().trim().max(200).nullable().optional(),
+  displayOrder: z.number().int().min(0).optional(),
+}).superRefine((value, ctx) => {
+  if (value.hasHalfFull === true && value.halfPrice == null) {
+    ctx.addIssue({ code: 'custom', path: ['halfPrice'], message: 'Half price is required when Half/Full is enabled' })
+  }
+  if (value.halfPrice != null && value.price != null && value.halfPrice >= value.price) {
+    ctx.addIssue({ code: 'custom', path: ['halfPrice'], message: 'Half price must be lower than the full price' })
+  }
+})
 
 export const noticeCreateSchema = z.object({
   message: nonEmptyTrimmed(300),

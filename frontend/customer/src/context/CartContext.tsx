@@ -1,36 +1,45 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
+import type { Portion } from '../../../../shared/types/menu'
+
+export interface CartLine {
+  itemId: string
+  portion: Portion
+  qty: number
+}
 
 interface CartContextType {
-  cart: Record<string, number>
-  setQuantity: (itemId: string, qty: number) => void
+  cart: Record<string, CartLine>
+  getQuantity: (itemId: string, portion: Portion) => number
+  setQuantity: (itemId: string, portion: Portion, qty: number) => void
   clearCart: () => void
 }
 
 const CartContext = createContext<CartContextType>(null!)
 
-/**
- * Purely local, in-memory quantity/total selector. There is no ordering,
- * checkout, or payment flow, so this never talks to the backend and never
- * needs to survive a refresh — it's a "figure out what you might want"
- * helper for the customer, not an order.
- */
-export function CartProvider({ children }: { children: ReactNode }) {
-  const [cart, setCart] = useState<Record<string, number>>({})
+function keyFor(itemId: string, portion: Portion) {
+  return `${itemId}:${portion}`
+}
 
-  const setQuantity = (itemId: string, qty: number) =>
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [cart, setCart] = useState<Record<string, CartLine>>({})
+
+  const getQuantity = (itemId: string, portion: Portion) => cart[keyFor(itemId, portion)]?.qty ?? 0
+
+  const setQuantity = (itemId: string, portion: Portion, qty: number) =>
     setCart(prev => {
+      const key = keyFor(itemId, portion)
       if (qty <= 0) {
         const next = { ...prev }
-        delete next[itemId]
+        delete next[key]
         return next
       }
-      return { ...prev, [itemId]: qty }
+      return { ...prev, [key]: { itemId, portion, qty } }
     })
 
   const clearCart = () => setCart({})
 
   return (
-    <CartContext.Provider value={{ cart, setQuantity, clearCart }}>
+    <CartContext.Provider value={{ cart, getQuantity, setQuantity, clearCart }}>
       {children}
     </CartContext.Provider>
   )

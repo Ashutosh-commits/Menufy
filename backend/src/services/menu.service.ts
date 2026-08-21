@@ -19,6 +19,8 @@ function mapMenuItem(row: any): MenuItem {
     name: row.name,
     description: row.description,
     price: Number(row.price),
+    halfPrice: row.half_price == null ? null : Number(row.half_price),
+    hasHalfFull: Boolean(row.has_half_full),
     note: row.note ?? undefined,
     available: row.available,
     popular: row.popular,
@@ -121,6 +123,7 @@ export async function deleteCategory(id: string): Promise<void> {
 // ─── Menu items ────────────────────────────────────────────────────────
 export async function createMenuItem(input: {
   categoryId: string; name: string; description: string; price: number
+  halfPrice?: number | null; hasHalfFull: boolean
   available: boolean; popular: boolean; note?: string; displayOrder: number
 }): Promise<MenuItem> {
   const { data, error } = await supabaseAdmin
@@ -130,6 +133,8 @@ export async function createMenuItem(input: {
       name: input.name,
       description: input.description,
       price: input.price,
+      half_price: input.halfPrice ?? null,
+      has_half_full: input.hasHalfFull,
       available: input.available,
       popular: input.popular,
       note: input.note ?? null,
@@ -143,6 +148,7 @@ export async function createMenuItem(input: {
 
 export async function updateMenuItem(id: string, input: Partial<{
   categoryId: string; name: string; description: string; price: number
+  halfPrice: number | null; hasHalfFull: boolean
   available: boolean; popular: boolean; note: string; displayOrder: number
 }>): Promise<MenuItem> {
   const patch: Record<string, unknown> = {}
@@ -150,6 +156,8 @@ export async function updateMenuItem(id: string, input: Partial<{
   if (input.name !== undefined) patch.name = input.name
   if (input.description !== undefined) patch.description = input.description
   if (input.price !== undefined) patch.price = input.price
+  if (input.halfPrice !== undefined) patch.half_price = input.halfPrice
+  if (input.hasHalfFull !== undefined) patch.has_half_full = input.hasHalfFull
   if (input.available !== undefined) patch.available = input.available
   if (input.popular !== undefined) patch.popular = input.popular
   if (input.note !== undefined) patch.note = input.note || null

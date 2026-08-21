@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMenuData } from '@/context/MenuDataContext'
 import { useCart } from '@/context/CartContext'
 import { useTheme } from '@/context/ThemeContext'
-import type { MenuItem, Category, Notice } from '../../../../shared/types/menu'
+import type { MenuItem, Category, Notice, Portion } from '../../../../shared/types/menu'
 
-/* ─── Icons ────────────────────────────────────────────────── */
+const CURRENCY = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
+const formatPrice = (value: number) => CURRENCY.format(value)
+
 const SunIcon = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
     <circle cx="8" cy="8" r="3.25" stroke="currentColor" strokeWidth="1.5"/>
@@ -37,7 +39,6 @@ const WifiOffIcon = () => (
   </svg>
 )
 
-/* ─── Offline Bar ─────────────────────────────────────────── */
 function OfflineBar() {
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
@@ -56,172 +57,138 @@ function OfflineBar() {
   )
 }
 
-/* ─── Notice Bar ──────────────────────────────────────────── */
 function NoticeBar({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
   const isWarn = notice.type === 'warning'
   return (
-    <div className={`flex items-start gap-3 px-4 py-3 text-sm ${
-      isWarn ? 'bg-[var(--warn-bg)] text-[var(--warn-ink)]' : 'bg-[var(--info-bg)] text-[var(--info-ink)]'
-    }`}>
+    <div className={`flex items-start gap-3 px-4 py-3 text-sm ${isWarn ? 'bg-[var(--warn-bg)] text-[var(--warn-ink)]' : 'bg-[var(--info-bg)] text-[var(--info-ink)]'}`}>
       <span className="shrink-0 text-base leading-tight mt-px">{isWarn ? '⚠️' : 'ℹ️'}</span>
       <p className="flex-1 leading-relaxed">{notice.message}</p>
-      <button
-        onClick={onDismiss}
-        className="shrink-0 mt-0.5 opacity-40 hover:opacity-70 transition-opacity"
-        aria-label="Dismiss notice"
-      >
-        <XIcon />
-      </button>
+      <button onClick={onDismiss} className="shrink-0 mt-0.5 opacity-40 hover:opacity-70 transition-opacity" aria-label="Dismiss notice"><XIcon /></button>
     </div>
   )
 }
 
-/* ─── Category Tabs ───────────────────────────────────────── */
-function CategoryTabs({ categories, selected, onSelect }: {
-  categories: Category[]
-  selected: string
-  onSelect: (id: string) => void
-}) {
+function CategoryTabs({ categories, selected, onSelect }: { categories: Category[]; selected: string; onSelect: (id: string) => void }) {
   return (
-    <div className="flex gap-2 px-4 py-3 overflow-x-auto border-b border-rim bg-canvas">
-      {categories.map(cat => (
+    <div className="px-4 py-3">
+      <div className="frosted-dock flex gap-2 p-2 overflow-x-auto">
+        {categories.map(cat => (
+          <button
+            key={cat.id}
+            onClick={() => onSelect(cat.id)}
+            className={`category-pill flex items-center gap-2 px-4 py-2.5 rounded-[13px] text-sm font-semibold whitespace-nowrap border ${selected === cat.id ? 'active' : 'bg-panel/50 text-ink-2 border-rim hover:text-ink hover:border-rim-strong'}`}
+          >
+            <span className="text-[15px] leading-none">{cat.icon}</span>
+            <span>{cat.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function QuantityControl({ qty, onInc, onDec }: { qty: number; onInc: () => void; onDec: () => void }) {
+  if (qty === 0) {
+    return (
+      <button onClick={onInc} className="action-pill w-11 h-11 flex items-center justify-center rounded-full" aria-label="Add to order">
+        <PlusIcon size={18} />
+      </button>
+    )
+  }
+  return (
+    <div className="quantity-control flex items-center rounded-full" role="group" aria-label="Quantity selector">
+      <button onClick={onDec} className="w-10 h-10 flex items-center justify-center rounded-full text-brand" aria-label="Remove one"><MinusIcon /></button>
+      <span className="min-w-7 px-1 text-center text-sm font-bold text-ink font-mono leading-none" aria-live="polite">{qty}</span>
+      <button onClick={onInc} className="w-10 h-10 flex items-center justify-center rounded-full text-brand" aria-label="Add one more"><PlusIcon size={14} /></button>
+    </div>
+  )
+}
+
+function PortionSwitch({ value, onChange, halfPrice, fullPrice }: { value: Portion; onChange: (value: Portion) => void; halfPrice: number; fullPrice: number }) {
+  return (
+    <div className="portion-switch" role="group" aria-label="Choose portion">
+      {(['half', 'full'] as Portion[]).map(portion => (
         <button
-          key={cat.id}
-          onClick={() => onSelect(cat.id)}
-          className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all duration-200 ${
-            selected === cat.id
-              ? 'bg-brand text-white shadow-sm'
-              : 'bg-panel text-ink-2 border border-rim hover:border-brand hover:text-brand'
-          }`}
+          key={portion}
+          type="button"
+          onClick={() => onChange(portion)}
+          className={`portion-option text-left ${value === portion ? 'active' : ''}`}
         >
-          <span className="text-[15px] leading-none">{cat.icon}</span>
-          <span>{cat.name}</span>
+          <span className="block text-[10px] uppercase tracking-[0.16em] font-bold">{portion}</span>
+          <span className="block mt-0.5 text-[13px] font-semibold font-mono">{formatPrice(portion === 'half' ? halfPrice : fullPrice)}</span>
         </button>
       ))}
     </div>
   )
 }
 
-/* ─── Quantity Control ────────────────────────────────────── */
-function QuantityControl({ qty, onInc, onDec }: { qty: number; onInc: () => void; onDec: () => void }) {
-  if (qty === 0) {
-    return (
-      <button
-        onClick={onInc}
-        className="w-10 h-10 flex items-center justify-center rounded-full border-2 border-rim text-ink-3 hover:border-brand hover:text-brand transition-all duration-200 active:scale-90"
-        aria-label="Add to order"
-      >
-        <PlusIcon />
-      </button>
-    )
-  }
-  return (
-    <div
-      className="flex items-center rounded-full bg-brand-soft"
-      role="group"
-      aria-label="Quantity selector"
-    >
-      <button
-        onClick={onDec}
-        className="w-10 h-10 flex items-center justify-center rounded-full text-brand transition-transform duration-100 active:scale-90"
-        aria-label="Remove one"
-      >
-        <MinusIcon />
-      </button>
-      <span
-        className="w-6 text-center text-sm font-bold text-brand font-mono leading-none"
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        {qty}
-      </span>
-      <button
-        onClick={onInc}
-        className="w-10 h-10 flex items-center justify-center rounded-full text-brand transition-transform duration-100 active:scale-90"
-        aria-label="Add one more"
-      >
-        <PlusIcon size={14} />
-      </button>
-    </div>
-  )
-}
-
-/* ─── Item Card ───────────────────────────────────────────── */
-function ItemCard({ item, qty, onQtyChange }: {
+function ItemCard({ item, portion, qty, onPortionChange, onQtyChange }: {
   item: MenuItem
+  portion: Portion
   qty: number
-  onQtyChange: (n: number) => void
+  onPortionChange: (portion: Portion) => void
+  onQtyChange: (qty: number) => void
 }) {
   const selected = qty > 0
+  const fullPrice = item.price
+  const halfPrice = item.halfPrice ?? fullPrice
   return (
-    <div className={`bg-panel rounded-2xl border p-4 transition-all duration-200 ${
-      !item.available
-        ? 'opacity-50 border-rim'
-        : selected
-          ? 'border-brand/40 shadow-[0_1px_8px_0_color-mix(in_oklch,var(--brand)_12%,transparent)]'
-          : 'border-rim'
-    }`}>
-      <div className="flex items-start gap-3">
+    <article className={`glass-card menu-card rounded-[24px] p-5 ${selected ? 'selected' : ''} ${!item.available ? 'opacity-55' : ''}`}>
+      <div className="flex items-start gap-4">
+        <div className="brand-mark text-xs mt-0.5">{item.name.slice(0, 1).toUpperCase()}</div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-semibold text-[15px] leading-snug text-ink">{item.name}</h3>
-            {item.popular && item.available && (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-soft text-brand">
-                Popular
-              </span>
-            )}
-            {!item.available && (
-              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-canvas text-ink-3 border border-rim">
-                Unavailable
-              </span>
-            )}
+            <h3 className="font-semibold text-[16px] leading-snug text-ink tracking-[-0.01em]">{item.name}</h3>
+            {item.popular && item.available && <span className="px-2 py-1 rounded-full bg-brand-soft text-brand text-[10px] font-bold uppercase tracking-wider">Popular</span>}
+            {!item.available && <span className="px-2 py-1 rounded-full bg-canvas text-ink-3 border border-rim text-[10px] font-medium uppercase tracking-wider">Unavailable</span>}
           </div>
-          <p className="text-sm text-ink-2 mt-1 leading-relaxed">{item.description}</p>
-          {item.note && (
-            <p className="text-xs text-ink-3 mt-1.5 italic leading-snug">{item.note}</p>
+          <p className="text-sm text-ink-2 mt-1.5 leading-relaxed">{item.description}</p>
+          {item.note && <p className="text-xs text-ink-3 mt-1.5 italic leading-snug">{item.note}</p>}
+
+          {item.hasHalfFull ? (
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <PortionSwitch value={portion} onChange={onPortionChange} halfPrice={halfPrice} fullPrice={fullPrice} />
+              {item.available && (
+                <div className="flex items-center gap-2 self-end sm:self-auto">
+                  <span className="text-[11px] uppercase tracking-[0.15em] font-semibold text-ink-3">Qty</span>
+                  <QuantityControl qty={qty} onInc={() => onQtyChange(qty + 1)} onDec={() => onQtyChange(qty - 1)} />
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.16em] font-bold text-ink-3">Price</p>
+                <p className="text-[16px] font-bold text-ink font-mono mt-0.5">{formatPrice(fullPrice)}</p>
+              </div>
+              {item.available && (
+                <QuantityControl qty={qty} onInc={() => onQtyChange(qty + 1)} onDec={() => onQtyChange(qty - 1)} />
+              )}
+            </div>
           )}
-          <p className="text-[15px] font-semibold text-ink font-mono mt-2.5 tracking-tight">
-            ${item.price.toFixed(2)}
-          </p>
         </div>
-        {item.available && (
-          <div className="shrink-0 mt-0.5">
-            <QuantityControl
-              qty={qty}
-              onInc={() => onQtyChange(qty + 1)}
-              onDec={() => onQtyChange(qty - 1)}
-            />
-          </div>
-        )}
       </div>
-    </div>
+    </article>
   )
 }
 
-/* ─── Sticky Total ────────────────────────────────────────── */
 function StickyTotal({ total, count }: { total: number; count: number }) {
   return (
-    <div className="border-t border-rim bg-panel px-6 py-4" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+    <div className="glass-bar sticky-total px-5 py-3.5 z-30" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
       {count === 0 ? (
         <div className="flex items-center justify-center gap-2 text-sm text-ink-3">
-          <span>Tap</span>
-          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-rim text-ink-3">
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M5 2v6M2 5h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
-          </span>
-          <span>next to any item to start your order</span>
+          <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-soft text-brand"><PlusIcon size={11} /></span>
+          <span>Tap an item to start your order</span>
         </div>
       ) : (
-        <div className="flex items-end justify-between">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold text-ink-3 uppercase tracking-widest mb-1">
-              {count} {count === 1 ? 'item' : 'items'} selected
-            </p>
-            <p className="text-[2rem] font-bold text-ink font-mono leading-none tracking-tight">
-              ${total.toFixed(2)}
-            </p>
+            <p className="text-[10px] font-bold text-ink-3 uppercase tracking-[0.17em]">Your order</p>
+            <p className="text-xs text-ink-2 mt-0.5">{count} {count === 1 ? 'quantity' : 'quantities'} selected</p>
           </div>
-          <div className="text-right pb-0.5">
-            <p className="text-xs text-ink-3 leading-relaxed">Estimated total<br />Place order at counter</p>
+          <div className="text-right">
+            <p className="text-[10px] font-bold text-ink-3 uppercase tracking-[0.17em]">Estimated total</p>
+            <p className="text-2xl font-bold text-ink font-mono tracking-tight">{formatPrice(total)}</p>
           </div>
         </div>
       )}
@@ -229,86 +196,81 @@ function StickyTotal({ total, count }: { total: number; count: number }) {
   )
 }
 
-/* ─── Header ──────────────────────────────────────────────── */
 function Header() {
   const { theme, toggleTheme } = useTheme()
   return (
-    <header className="flex items-center justify-between px-5 py-4 border-b border-rim bg-panel">
-      <div>
-        <h1 className="text-[22px] font-serif font-bold text-ink leading-none tracking-tight">Paloma</h1>
-        <p className="text-[11px] text-ink-3 mt-0.5 tracking-wide uppercase">Specialty Coffee &amp; Kitchen</p>
+    <header className="glass-bar sticky top-0 z-40 px-4 sm:px-5 py-3.5 border-b border-rim rounded-b-[24px]">
+      <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="brand-mark">BB</div>
+          <div className="min-w-0">
+            <h1 className="text-[21px] sm:text-[23px] font-serif font-bold text-ink leading-none tracking-tight">Bougie Bistro</h1>
+            <p className="text-[10px] text-ink-3 mt-1 tracking-[0.16em] uppercase">Cafe &amp; Kitchen</p>
+          </div>
+        </div>
+        <button onClick={toggleTheme} className="action-pill w-10 h-10 flex items-center justify-center rounded-full text-brand" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? <MoonIcon /> : <SunIcon />}</button>
       </div>
-      <button
-        onClick={toggleTheme}
-        className="w-10 h-10 flex items-center justify-center rounded-full border border-rim bg-canvas text-ink-2 hover:text-ink hover:bg-panel transition-all duration-200"
-        aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-      >
-        {theme === 'light' ? <MoonIcon /> : <SunIcon />}
-      </button>
     </header>
   )
 }
 
-/* ─── Customer Menu ───────────────────────────────────────── */
+function Footer() {
+  return (
+    <footer className="mt-8 border-t border-rim px-5 py-8 text-center text-xs text-ink-3">
+      <p className="font-semibold text-ink-2">Bougie Bistro</p>
+      <p className="mt-1">Made &amp; deployed by Ashutosh Pundhir</p>
+      <p className="mt-1">Contact: <a className="text-brand hover:underline" href="mailto:ashutoshpundhir12@gmail.com">ashutoshpundhir12@gmail.com</a> · <a className="text-brand hover:underline" href="tel:7060321872">7060321872</a></p>
+    </footer>
+  )
+}
+
 export default function CustomerMenu() {
   const { categories, menuItems, notices } = useMenuData()
-  const { cart, setQuantity } = useCart()
-  const sorted = [...categories].sort((a, b) => a.order - b.order)
-  const [selectedCat, setSelectedCat] = useState(sorted[0]?.id ?? '')
+  const { cart, getQuantity, setQuantity } = useCart()
+  const sorted = useMemo(() => [...categories].sort((a, b) => a.order - b.order), [categories])
+  const [selectedCat, setSelectedCat] = useState('')
   const [dismissed, setDismissed] = useState<string[]>([])
+  const [selectedPortion, setSelectedPortion] = useState<Record<string, Portion>>({})
 
   useEffect(() => {
-  if (!selectedCat && sorted.length > 0) {
-    setSelectedCat(sorted[0].id)
-  }
-}, [selectedCat, sorted])
+    if (!selectedCat && sorted.length > 0) setSelectedCat(sorted[0].id)
+  }, [selectedCat, sorted])
 
   const activeNotices = notices.filter(n => n.active && !dismissed.includes(n.id))
   const catItems = menuItems.filter(i => i.categoryId === selectedCat)
-  const totalCount = Object.values(cart).reduce((a, b) => a + b, 0)
-  const totalPrice = menuItems.reduce((sum, item) => sum + (cart[item.id] ?? 0) * item.price, 0)
+  const totalCount = Object.values(cart).reduce((sum, line) => sum + line.qty, 0)
+  const totalPrice = Object.values(cart).reduce((sum, line) => {
+    const item = menuItems.find(i => i.id === line.itemId)
+    if (!item) return sum
+    return sum + line.qty * (line.portion === 'half' && item.hasHalfFull && item.halfPrice != null ? item.halfPrice : item.price)
+  }, 0)
 
   return (
     <div className="flex flex-col h-dvh bg-canvas">
       <Header />
-
       <main className="flex-1 overflow-y-auto overscroll-contain">
         <OfflineBar />
-        {activeNotices.map(n => (
-          <NoticeBar
-            key={n.id}
-            notice={n}
-            onDismiss={() => setDismissed(d => [...d, n.id])}
-          />
-        ))}
-
-        <div className="sticky top-0 z-10">
-          <CategoryTabs
-            categories={sorted}
-            selected={selectedCat}
-            onSelect={setSelectedCat}
-          />
-        </div>
-
-        <div className="px-4 pt-3 pb-8 space-y-3">
+        {activeNotices.map(n => <NoticeBar key={n.id} notice={n} onDismiss={() => setDismissed(d => [...d, n.id])} />)}
+        <div className="sticky top-0 z-30 bg-canvas/65 backdrop-blur-lg"><CategoryTabs categories={sorted} selected={selectedCat} onSelect={setSelectedCat} /></div>
+        <div className="max-w-3xl mx-auto px-4 pt-2 pb-8 space-y-4">
           {catItems.length === 0 ? (
-            <div className="py-20 text-center">
-              <p className="text-4xl mb-4">🍽</p>
-              <p className="text-ink-3 text-sm">Nothing in this category yet</p>
-            </div>
-          ) : (
-            catItems.map(item => (
+            <div className="py-20 text-center"><p className="text-4xl mb-4">🍽</p><p className="text-ink-3 text-sm">Nothing in this category yet</p></div>
+          ) : catItems.map(item => {
+            const portion = item.hasHalfFull ? (selectedPortion[item.id] ?? 'full') : 'full'
+            return (
               <ItemCard
                 key={item.id}
                 item={item}
-                qty={cart[item.id] ?? 0}
-                onQtyChange={qty => setQuantity(item.id, qty)}
+                portion={portion}
+                qty={getQuantity(item.id, portion)}
+                onPortionChange={next => setSelectedPortion(prev => ({ ...prev, [item.id]: next }))}
+                onQtyChange={qty => setQuantity(item.id, portion, qty)}
               />
-            ))
-          )}
+            )
+          })}
         </div>
+        <Footer />
       </main>
-
       <StickyTotal total={totalPrice} count={totalCount} />
     </div>
   )

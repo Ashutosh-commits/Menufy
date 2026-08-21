@@ -15,11 +15,11 @@ export default defineConfig({
       // with zero network — the actual menu content comes from IndexedDB
       // (see src/lib/db.ts), not from this service worker's cache.
       manifest: {
-        name: 'Paloma — Menu',
-        short_name: 'Paloma',
-        description: 'Browse our menu — coffee, tea, food, and pastries.',
-        theme_color: '#A85E22',
-        background_color: '#A85E22',
+        name: 'Bougie Bistro — Menu',
+        short_name: 'Bougie Bistro',
+        description: 'Browse the Bougie Bistro menu.',
+        theme_color: '#8D6BB5',
+        background_color: '#8D6BB5',
         display: 'standalone',
         start_url: '/',
         scope: '/',
